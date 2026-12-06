@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Simulador de presupuesto personal con ingresos, gastos, saldo e historial guardado en el navegador.">
+  <title>Mi Presupuesto | Simulador</title>
+  <style>
+    /* 1. VARIABLES CSS: colores, tamaños y sombras centralizados en :root */
+    :root {
+      --color-fondo: #f3f6fb;
+      --color-superficie: #ffffff;
+      --color-texto: #172033;
+      --color-suave: #667085;
+      --color-primario: #3457d5;
+      --color-primario-hover: #2746b8;
+      --color-ingreso: #138a58;
+      --color-gasto: #d04444;
+      --color-borde: #e3e8f1;
+      --sombra: 0 12px 32px rgba(25, 42, 80, .08);
+      --radio: 18px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--color-fondo);
+      color: var(--color-texto);
+      font-family: Arial, Helvetica, sans-serif;
+      line-height: 1.5;
+    }
+
+    .contenedor {
+      width: min(1100px, 92%);
+      margin: 0 auto;
+      padding: 32px 0 48px;
+    }
+
+    header {
+      margin-bottom: 26px;
+    }
+
+    .encabezado-superior {
+      /* 2. FLEXBOX: distribuye el título y la etiqueta en una misma fila */
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    h1 { margin: 0; font-size: clamp(1.8rem, 4vw, 2.5rem); }
+    .subtitulo { color: var(--color-suave); margin: 8px 0 0; }
+    .etiqueta {
+      background: #e8edff;
+      color: var(--color-primario);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: .82rem;
+      font-weight: 700;
+    }
+
+    /* 3. CSS GRID: organiza las tarjetas de resumen en columnas adaptables */
+    .resumen {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin: 26px 0;
+    }
+
+    .tarjeta, .panel {
+      background: var(--color-superficie);
+      border: 1px solid var(--color-borde);
+      border-radius: var(--radio);
+      box-shadow: var(--sombra);
+    }
+
+    .tarjeta { padding: 20px; }
+    .tarjeta p { color: var(--color-suave); margin: 0 0 8px; font-size: .92rem; }
+    .monto { font-size: clamp(1.35rem, 3vw, 1.8rem); font-weight: 800; overflow-wrap: anywhere; }
+    .positivo { color: var(--color-ingreso); }
+    .negativo { color: var(--color-gasto); }
+
+    .contenido {
+      display: grid;
+      grid-template-columns: minmax(280px, .85fr) minmax(0, 1.5fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel { padding: 22px; min-width: 0; }
+    h2 { margin: 0 0 18px; font-size: 1.2rem; }
+    .campo { margin-bottom: 15px; }
+    label { display: block; margin-bottom: 6px; font-weight: 700; font-size: .9rem; }
+    input, select {
+      width: 100%;
+      border: 1px solid var(--color-borde);
+      border-radius: 10px;
+      padding: 12px;
+      background: white;
+      color: var(--color-texto);
+      font: inherit;
+    }
+    input:focus, select:focus {
+      outline: 3px solid rgba(52, 87, 213, .15);
+      border-color: var(--color-primario);
+    }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 16px;
+      background: var(--color-primario);
+      color: white;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: var(--color-primario-hover); }
+    button:focus-visible { outline: 3px solid #9eafff; outline-offset: 2px; }
+    .boton-secundario {
+      background: #eef1f7;
+      color: var(--color-texto);
+    }
+    .boton-secundario:hover { background: #e1e6f0; }
+    .acciones { display: flex; gap: 10px; flex-wrap: wrap; }
+    .mensaje { min-height: 24px; margin: 10px 0 0; font-size: .9rem; }
+    .mensaje.error { color: var(--color-gasto); }
+    .mensaje.exito { color: var(--color-ingreso); }
+
+    .barra-historial {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .barra-historial h2 { margin: 0; }
+    .filtro { width: auto; min-width: 150px; padding: 9px; }
+    .lista { display: grid; gap: 10px; }
+    .movimiento {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 13px;
+      border: 1px solid var(--color-borde);
+      border-radius: 12px;
+    }
+    .movimiento-info { min-width: 0; }
+    .movimiento-info strong { display: block; overflow-wrap: anywhere; }
+    .detalle { color: var(--color-suave); font-size: .82rem; }
+    .movimiento-derecha { display: flex; align-items: center; gap: 10px; }
+    .importe { font-weight: 800; white-space: nowrap; }
+    .eliminar {
+      padding: 7px 10px;
+      background: #fff0f0;
+      color: var(--color-gasto);
+      font-size: .82rem;
+    }
+    .eliminar:hover { background: #ffe0e0; }
+    .vacio { color: var(--color-suave); text-align: center; padding: 25px 8px; }
+
+    .guia { margin-top: 20px; }
+    .guia details { border-top: 1px solid var(--color-borde); padding: 12px 0; }
+    .guia summary { cursor: pointer; font-weight: 700; }
+    .guia p { color: var(--color-suave); margin: 8px 0 0; }
+    code {
+      background: #f0f2f8;
+      padding: 2px 5px;
+      border-radius: 5px;
+      color: #34415e;
+    }
+    footer { text-align: center; color: var(--color-suave); font-size: .82rem; margin-top: 28px; }
+
+    @media (max-width: 760px) {
+      .resumen { grid-template-columns: 1fr; }
+      .contenido { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 430px) {
+      .movimiento { align-items: flex-start; }
+      .movimiento-derecha { align-items: flex-end; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="contenedor">
+    <header>
+      <div class="encabezado-superior">
+        <div>
+          <h1>Mi Presupuesto</h1>
+          <p class="subtitulo">Registra tus movimientos y mantén tus finanzas bajo control.</p>
+        </div>
+        <span class="etiqueta">Simulador personal</span>
+      </div>
+    </header>
+
+    <section class="resumen" aria-label="Resumen del presupuesto">
+      <article class="tarjeta">
+        <p>Ingresos</p>
+        <div class="monto positivo" id="totalIngresos">$0.00</div>
+      </article>
+      <article class="tarjeta">
+        <p>Gastos</p>
+        <div class="monto negativo" id="totalGastos">$0.00</div>
+      </article>
+      <article class="tarjeta">
+        <p>Saldo disponible</p>
+        <div class="monto" id="saldo">$0.00</div>
+      </article>
+    </section>
+
+    <section class="contenido">
+      <form class="panel" id="formulario" novalidate>
+        <h2>Agregar movimiento</h2>
+        <div class="campo">
+          <label for="descripcion">Descripción</label>
+          <input id="descripcion" name="descripcion" type="text" maxlength="60" placeholder="Ej. Pago de nómina">
+        </div>
+        <div class="campo">
+          <label for="monto">Cantidad (MXN)</label>
+          <input id="monto" name="monto" type="number" min="0.01" step="0.01" placeholder="Ej. 1500.00">
+        </div>
+        <div class="campo">
+          <label for="tipo">Tipo de movimiento</label>
+          <select id="tipo" name="tipo">
+            <option value="ingreso">Ingreso</option>
+            <option value="gasto">Gasto</option>
+          </select>
+        </div>
+        <div class="acciones">
+          <button type="submit">Guardar movimiento</button>
+          <button class="boton-secundario" type="reset">Limpiar</button>
+        </div>
+        <!-- 7. VALIDACIÓN SIN alert(): los errores se muestran en este elemento -->
+        <p class="mensaje" id="mensaje" role="status" aria-live="polite"></p>
+      </form>
+
+      <section class="panel" aria-labelledby="tituloHistorial">
+        <div class="barra-historial">
+          <h2 id="tituloHistorial">Historial</h2>
+          <select class="filtro" id="filtro" aria-label="Filtrar movimientos">
+            <option value="todos">Todos</option>
+            <option value="ingreso">Solo ingresos</option>
+            <option value="gasto">Solo gastos</option>
+          </select>
+        </div>
+        <div class="lista" id="listaMovimientos">
+          <p class="vacio">Todavía no hay movimientos registrados.</p>
+        </div>
+      </section>
+    </section>
+
+    <section class="panel guia">
+      <h2>Guía: temas aplicados en el código</h2>
+      <details>
+        <summary>1. Variables CSS en :root</summary>
+        <p>Al inicio del CSS, dentro de <code>:root</code>, se declaran valores reutilizables como <code>--color-primario</code>, <code>--color-fondo</code> y <code>--radio</code>. Se usan con <code>var(--nombre)</code> para mantener un diseño consistente y facilitar cambios globales.</p>
+      </details>
+      <details>
+        <summary>2. Flexbox</summary>
+        <p>Se aplica en <code>.encabezado-superior</code>, <code>.acciones</code>, <code>.barra-historial</code> y <code>.movimiento</code> mediante <code>display: flex</code>. Flexbox acomoda elementos en una fila o columna y permite alinearlos y distribuir el espacio.</p>
+      </details>
+      <details>
+        <summary>3. CSS Grid</summary>
+        <p>Se aplica en <code>.resumen</code>, <code>.contenido</code> y <code>.lista</code> mediante <code>display: grid</code>. Grid organiza el contenido en filas y columnas. Las reglas <code>@media</code> adaptan las columnas a pantallas pequeñas.</p>
+      </details>
+      <details>
+        <summary>4. Método .map()</summary>
+        <p>En la función <code>renderizarHistorial()</code>, <code>movimientosFiltrados.map(...)</code> transforma cada movimiento en un bloque HTML para mostrarlo en pantalla. <code>map()</code> recorre un arreglo y genera otro arreglo con el resultado de cada elemento.</p>
+      </details>
+      <details>
+        <summary>5. Método .filter()</summary>
+        <p>En <code>renderizarHistorial()</code>, <code>movimientos.filter(...)</code> selecciona los movimientos que coinciden con el filtro elegido (todos, ingresos o gastos). <code>filter()</code> crea un nuevo arreglo con los elementos que cumplen una condición.</p>
+      </details>
+      <details>
+        <summary>6. Método .reduce()</summary>
+        <p>En <code>actualizarResumen()</code>, <code>reduce()</code> suma los ingresos y los gastos. Este método recorre un arreglo y lo convierte en un solo resultado acumulado, en este caso una cantidad total.</p>
+      </details>
+      <details>
+        <summary>7. Validación sin alert()</summary>
+        <p>En el evento <code>submit</code> del formulario se revisa que la descripción no esté vacía y que el monto sea un número válido mayor que cero. Los mensajes se escriben en el elemento <code>#mensaje</code> con <code>textContent</code>; no se utiliza <code>alert()</code>.</p>
+      </details>
+      <details>
+        <summary>8. localStorage con JSON</summary>
+        <p>Las funciones <code>guardarEnLocalStorage()</code> y <code>cargarDesdeLocalStorage()</code> usan <code>localStorage.setItem()</code>, <code>localStorage.getItem()</code>, <code>JSON.stringify()</code> y <code>JSON.parse()</code>. Así el historial permanece guardado en el navegador después de cerrar o actualizar la página, en el mismo dispositivo y navegador.</p>
+      </details>
+    </section>
+
+    <footer>Los datos se guardan únicamente en este navegador mediante localStorage.</footer>
+  </main>
+
+  <script>
+    "use strict";
+
+    const CLAVE_ALMACENAMIENTO = "miPresupuesto_movimientos_v1";
+
+    // 8. localStorage + JSON: recuperar los movimientos al abrir la página.
+    function cargarDesdeLocalStorage() {
+      try {
+        const datosGuardados = localStorage.getItem(CLAVE_ALMACENAMIENTO);
+        if (!datosGuardados) return [];
+
+        const datos = JSON.parse(datosGuardados);
+        // Comprobación básica para evitar usar datos con una estructura incorrecta.
+        if (!Array.isArray(datos)) return [];
+
+        return datos.filter(movimiento =>
+          movimiento &&
+          typeof movimiento.id === "string" &&
+          typeof movimiento.descripcion === "string" &&
+          Number.isFinite(movimiento.monto) &&
+          (movimiento.tipo === "ingreso" || movimiento.tipo === "gasto")
+        );
+      } catch (error) {
+        console.error("No fue posible leer el historial guardado:", error);
+        return [];
+      }
+    }
+
+    let movimientos = cargarDesdeLocalStorage();
+
+    const formulario = document.getElementById("formulario");
+    const campoDescripcion = document.getElementById("descripcion");
+    const campoMonto = document.getElementById("monto");
+    const campoTipo = document.getElementById("tipo");
+    const campoFiltro = document.getElementById("filtro");
+    const mensaje = document.getElementById("mensaje");
+    const listaMovimientos = document.getElementById("listaMovimientos");
+
+    const formatoMoneda = new Intl.NumberFormat("es-MX", {
+      style: "currency",
+      currency: "MXN"
+    });
+
+    function guardarEnLocalStorage() {
+      try {
+        // JSON.stringify convierte el arreglo de objetos en texto para almacenarlo.
+        localStorage.setItem(CLAVE_ALMACENAMIENTO, JSON.stringify(movimientos));
+      } catch (error) {
+        mostrarMensaje("No se pudo guardar la información en este navegador.", "error");
+        console.error("Error al guardar:", error);
+      }
+    }
+
+    function mostrarMensaje(texto, tipo = "") {
+      mensaje.textContent = texto;
+      mensaje.className = `mensaje ${tipo}`;
+    }
+
+    function actualizarResumen() {
+      // 6. REDUCE: acumula por separado la suma de ingresos y la de gastos.
+      const ingresos = movimientos
+        .filter(movimiento => movimiento.tipo === "ingreso")
+        .reduce((acumulado, movimiento) => acumulado + movimiento.monto, 0);
+
+      const gastos = movimientos
+        .filter(movimiento => movimiento.tipo === "gasto")
+        .reduce((acumulado, movimiento) => acumulado + movimiento.monto, 0);
+
+      const saldo = ingresos - gastos;
+
+      document.getElementById("totalIngresos").textContent = formatoMoneda.format(ingresos);
+      document.getElementById("totalGastos").textContent = formatoMoneda.format(gastos);
+
+      const elementoSaldo = document.getElementById("saldo");
+      elementoSaldo.textContent = formatoMoneda.format(saldo);
+      elementoSaldo.className = `monto ${saldo < 0 ? "negativo" : "positivo"}`;
+    }
+
+    function eliminarMovimiento(id) {
+      movimientos = movimientos.filter(movimiento => movimiento.id !== id);
+      guardarEnLocalStorage();
+      actualizarPantalla();
+      mostrarMensaje("Movimiento eliminado.", "exito");
+    }
+
+    function crearElementoMovimiento(movimiento) {
+      const articulo = document.createElement("article");
+      articulo.className = "movimiento";
+
+      const informacion = document.createElement("div");
+      informacion.className = "movimiento-info";
+
+      const descripcion = document.createElement("strong");
+      descripcion.textContent = movimiento.descripcion;
+
+      const detalle = document.createElement("span");
+      detalle.className = "detalle";
+      const fecha = new Date(movimiento.fecha);
+      detalle.textContent = `${movimiento.tipo === "ingreso" ? "Ingreso" : "Gasto"} · ${fecha.toLocaleDateString("es-MX")}`;
+
+      informacion.append(descripcion, detalle);
+
+      const derecha = document.createElement("div");
+      derecha.className = "movimiento-derecha";
+
+      const importe = document.createElement("span");
+      importe.className = `importe ${movimiento.tipo === "ingreso" ? "positivo" : "negativo"}`;
+      const signo = movimiento.tipo === "ingreso" ? "+" : "−";
+      importe.textContent = `${signo}${formatoMoneda.format(movimiento.monto)}`;
+
+      const botonEliminar = document.createElement("button");
+      botonEliminar.type = "button";
+      botonEliminar.className = "eliminar";
+      botonEliminar.textContent = "Eliminar";
+      botonEliminar.setAttribute("aria-label", `Eliminar ${movimiento.descripcion}`);
+      botonEliminar.addEventListener("click", () => eliminarMovimiento(movimiento.id));
+
+      derecha.append(importe, botonEliminar);
+      articulo.append(informacion, derecha);
+      return articulo;
+    }
+
+    function renderizarHistorial() {
+      const filtroSeleccionado = campoFiltro.value;
+
+      // 5. FILTER: crea una lista con todos, solo ingresos o solo gastos.
+      const movimientosFiltrados = movimientos.filter(movimiento =>
+        filtroSeleccionado === "todos" || movimiento.tipo === filtroSeleccionado
+      );
+
+      listaMovimientos.replaceChildren();
+
+      if (movimientosFiltrados.length === 0) {
+        const vacio = document.createElement("p");
+        vacio.className = "vacio";
+        vacio.textContent = movimientos.length === 0
+          ? "Todavía no hay movimientos registrados."
+          : "No hay movimientos para este filtro.";
+        listaMovimientos.appendChild(vacio);
+        return;
+      }
+
+      // 4. MAP: convierte cada objeto movimiento en un elemento visual.
+      const elementosHTML = movimientosFiltrados.map(crearElementoMovimiento);
+      elementosHTML.forEach(elemento => listaMovimientos.appendChild(elemento));
+    }
+
+    function actualizarPantalla() {
+      actualizarResumen();
+      renderizarHistorial();
+    }
+
+    // 7. VALIDACIÓN SIN alert(): los errores se muestran junto al formulario.
+    formulario.addEventListener("submit", evento => {
+      evento.preventDefault();
+
+      const descripcion = campoDescripcion.value.trim();
+      const monto = Number(campoMonto.value);
+      const tipo = campoTipo.value;
+
+      if (descripcion.length === 0) {
+        mostrarMensaje("Escribe una descripción para el movimiento.", "error");
+        campoDescripcion.focus();
+        return;
+      }
+
+      if (!Number.isFinite(monto) || monto <= 0) {
+        mostrarMensaje("Ingresa una cantidad válida mayor que cero.", "error");
+        campoMonto.focus();
+        return;
+      }
+
+      if (tipo !== "ingreso" && tipo !== "gasto") {
+        mostrarMensaje("Selecciona un tipo de movimiento válido.", "error");
+        campoTipo.focus();
+        return;
+      }
+
+      const nuevoMovimiento = {
+        id: (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        descripcion,
+        monto: Math.round(monto * 100) / 100,
+        tipo,
+        fecha: new Date().toISOString()
+      };
+
+      movimientos.unshift(nuevoMovimiento);
+      guardarEnLocalStorage();
+      actualizarPantalla();
+      formulario.reset();
+      mostrarMensaje("Movimiento guardado correctamente.", "exito");
+      campoDescripcion.focus();
+    });
+
+    campoFiltro.addEventListener("change", renderizarHistorial);
+
+    formulario.addEventListener("reset", () => {
+      mostrarMensaje("");
+    });
+
+    // Mostrar el historial y los totales guardados al iniciar.
+    actualizarPantalla();
+  </script>
+</body>
+</html>
